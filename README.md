@@ -101,12 +101,12 @@ python3 libs/rattle-framework/scripts/app.py add rate-limit
 
 It also adds any other libraries that this one needs.
 
-If you set up your app by hand, add this to `MODULE.bazel`, and add `@rattle_rate_limit//:rate_limit` to the `deps` in `BUILD.bazel`:
+If you set up your app by hand, add this to `MODULE.bazel`, and add `@rattle_framework_rate_limit//:rate_limit` to the `deps` in `BUILD.bazel`:
 
 ```
-bazel_dep(name = "rattle_rate_limit")
+bazel_dep(name = "rattle_framework_rate_limit")
 local_path_override(
-    module_name = "rattle_rate_limit",
+    module_name = "rattle_framework_rate_limit",
     path = "../rattle-rate-limit",
 )
 ```
