@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: MIT
+
+load("@rattle//bazel:rules.bzl", "rattle_binary", "rattle_library", "rattle_test")
+
+rattle_library(
+    name = "rate_limit",
+    const_eval = True,
+    test_deps = [
+        "@rattle_axum//:axum",
+    ],
+    # A test that fails has to panic. The library itself may not.
+    unproved_tests = [
+        "limiter-tests",
+    ],
+    deps = [
+        "@rattle//library/std",
+        "@rattle_axum//core:axum_core",
+    ],
+)
+
+rattle_test(
+    name = "rate_limit_test",
+    size = "small",
+    const_eval = True,
+    crate = ":rate_limit",
+    # Only the test modules above go unproved. `:rate_limit` is proved in full.
+    proved = False,
+)
+
+# The program in README.md.
+rattle_binary(
+    name = "hello",
+    const_eval = True,
+    root = "examples/hello.rt",
+    srcs = ["examples/hello.rt"],
+    deps = [
+        ":rate_limit",
+        "@rattle//library/std",
+        "@rattle_axum//:axum",
+    ],
+)

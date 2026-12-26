@@ -2,7 +2,8 @@
 
 - **Before you change anything, read the [framework goals](https://github.com/jtrefry/rattle-framework/blob/main/docs/goals.md) and [how the libraries fit together](https://github.com/jtrefry/rattle-framework/blob/main/docs/dependencies.md).** If a change works against them, stop and raise it.
 - Follow the [rules for every library](https://github.com/jtrefry/rattle-framework/blob/main/AGENTS.md).
-- This library is planned. Its place in the order of work, and its design, are in [the plan](https://github.com/jtrefry/rattle-framework/blob/main/docs/plan.md).
 - Its one job: refuse callers that ask too often. Anything else belongs in another library.
-- It may be built on `axum-core`, and nothing else.
-- When the first code lands, update `README.md`, and [the features](https://github.com/jtrefry/rattle-framework/blob/main/docs/features.md) in `rattle-framework`.
+- It may be built on `axum-core`, and nothing else. Only the example and the tests may use `axum`.
+- Never believe a header that a caller could have written. Memory stays bounded, however many addresses call.
+- `README.md` shows `examples/hello.rt`. CI fails if they differ.
+- A change is done when `bazel test //...` passes on Linux.

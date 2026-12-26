@@ -1,0 +1,36 @@
+// SPDX-License-Identifier: MIT
+
+//! A server that answers each address 60 times a minute.
+
+#![dialect(Rust)]
+#![never_panics]
+
+use std::process::ExitCode;
+
+use axum::{routes, ServeConfig};
+use rate_limit::{HasLimiter, Limiter};
+
+struct App {
+    limiter: Limiter,
+}
+
+impl HasLimiter for App {
+    fn limiter(&self) -> &Limiter {
+        &self.limiter
+    }
+}
+
+fn home() -> &'static str {
+    "hello\n"
+}
+
+// The checks run in order, before any handler. The first refusal is the answer.
+routes! { App, [axum::refuse_cross_site, rate_limit::limit] {
+    GET "/" public => home,
+} }
+
+fn main() -> ExitCode {
+    // Caddy runs on this machine, and says who really called.
+    let limiter = Limiter::new(60).proxy([127, 0, 0, 1].into(), "X-Forwarded-For");
+    axum::exit(axum::run(App { limiter }, ([127, 0, 0, 1], 8080).into(), ServeConfig::new()))
+}
