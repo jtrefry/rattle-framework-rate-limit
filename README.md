@@ -82,7 +82,13 @@ The counts are in the memory of one server. They start again when it does, and t
 
 ## Use it in your app
 
-Add this to `MODULE.bazel`, and `@rattle_rate_limit//:rate_limit` to the `deps` in `BUILD.bazel`:
+In an app that [rattle-framework](https://github.com/jtrefry/rattle-framework/blob/main/docs/start.md) started, this is all:
+
+```sh
+python3 libs/rattle-framework/scripts/app.py add rate-limit
+```
+
+In any other, add this to `MODULE.bazel`, and `@rattle_rate_limit//:rate_limit` to the `deps` in `BUILD.bazel`:
 
 ```
 bazel_dep(name = "rattle_rate_limit")
@@ -92,7 +98,7 @@ local_path_override(
 )
 ```
 
-Rattle has no package registry, so an app names the folder of each library it uses. It needs `rattle-base`, `rattle-http`, `rattle-json`, `rattle-gzip`, `rattle-crypto` and `rattle-axum` the same way.
+Rattle has no package registry, so an app names the folder of each library it uses. It needs `rattle-base`, `rattle-http`, `rattle-json` and `rattle-axum` the same way.
 
 ## See the family in a live game
 
