@@ -16,14 +16,26 @@
 </p>
 
 <p align="center">
-  <a href="#an-example">Example</a> · <a href="#what-is-in-it">What is in it</a> · <a href="#who-counts-as-one-caller">Who counts as one caller</a> · <a href="#use-it-in-your-app">Use it</a> · <a href="https://github.com/jtrefry/rattle-framework">The whole family</a>
+  <a href="#the-design">The design</a> · <a href="#an-example">Example</a> · <a href="#what-is-included">What is included</a> · <a href="#add-it-to-your-app">Add it to your app</a> · <a href="https://github.com/jtrefry/rattle-framework">All libraries</a>
 </p>
 
-One line in the table of routes, and a caller who asks too often gets `429` before any of your code runs.
+## The design
 
-**Building an app?** Start one level up, where more is done for you: [rattle-web](https://github.com/jtrefry/rattle-web) for websites and web apps, or [rattle-tiny-api](https://github.com/jtrefry/rattle-tiny-api) for JSON APIs. They are frameworks for building with AI, where the compiler checks the work, and this library is one of the parts that you can add.
+The limiter counts how many requests each address makes. When an address makes too many, it gets a `429 Too Many Requests` response until it slows down.
+
+You add the limiter once, in front of your routes, and it runs before any of your handlers.
+
+**Building an app?** Start with a framework: [rattle-web](https://github.com/jtrefry/rattle-web) for websites, or [rattle-tiny-api](https://github.com/jtrefry/rattle-tiny-api) for JSON APIs. You can add this library to either one.
+
+## Why it is built this way
+
+Without a limit, one person with a script can guess sign-in codes all day, or keep your server too busy to answer anyone else.
+
+The check runs first so that refusing a request costs almost nothing. It is a separate library because some apps do not need it, for example when a proxy in front of the app already limits requests.
 
 ## An example
+
+This program allows 60 requests a minute from each address. It runs behind a proxy, Caddy, that tells it the visitor's real address.
 
 ```rust
 #![dialect(Rust)]
@@ -60,35 +72,36 @@ fn main() -> ExitCode {
 }
 ```
 
-The 61st call in a minute gets `429`, with the seconds to wait in `Retry-After`. If a check needs something that your app does not have, such as the limiter here, the app does not compile. CI builds this program on every change, and the compiler proves that it cannot panic.
+The 61st request in a minute gets a `429` response. The `Retry-After` header says how many seconds to wait. If you add the check but forget to add a limiter to your app, the app does not compile. CI builds this program on every change, and the compiler proves that it cannot panic.
 
-## What is in it
+## What is included
 
-| Part | What for |
+| Name | What it does |
 |---|---|
-| `Limiter::new(60)` | 60 calls a minute from each address, on average. All 60 may come at once |
-| `proxy(address, header)` | Your own proxy, and the header where it says who really called |
-| `limit`, `HasLimiter` | The check, for the list in front of the routes, and where it finds the limiter |
-| `check(&call)` | The same for a check of your own, such as a stricter limit on signing in |
+| `Limiter::new(60)` | Allows 60 requests a minute on average from each address. All 60 can arrive at once |
+| `proxy(address, header)` | Tells the limiter about your own proxy, and which header holds the visitor's real address |
+| `limit`, `HasLimiter` | The check to put in front of your routes, and the trait that tells it where your limiter is |
+| `check(&call)` | Checks one request in your own code, for example to set a stricter limit on sign-in |
 
-## Who counts as one caller
+## How it counts
 
-- **The address of the connection counts**, and not what a header claims, since anybody can write a header.
-- **Behind a proxy, name it with `proxy`.** Every call comes from the proxy's address, so without this all your visitors share one count. The header is believed only when the call comes from that address, and only the last address in it counts, which is the one that the proxy wrote.
-- **A whole IPv6 network (a `/64`) counts as one**, since one home or server has all of it.
-- **Memory has an end.** It remembers 100,000 callers, in about 4 MB. In a flood from more, the new ones share one count, and those it knows keep their own.
+- **It uses the address of the connection.** It ignores headers that claim another address, because anyone can write those.
+- **If your app is behind a proxy, call `proxy`.** Otherwise every request seems to come from the proxy, and all your visitors share one limit. The limiter believes the header only when the request comes from your proxy's address, and it uses only the last address in the header, which is the one your proxy added.
+- **IPv6 addresses are counted by network.** One home or server usually has a whole `/64` network, so all of its addresses share one limit.
+- **Memory use is limited.** It remembers up to 100,000 addresses, which takes about 4 MB. If there are more, the new ones share one limit, and the ones it already knows keep their own.
+- **Each server counts separately.** The counts are kept in memory, so they start again when the server restarts.
 
-The counts are in the memory of one server. They start again when it does, and two servers count apart.
+## Add it to your app
 
-## Use it in your app
-
-In an app that [rattle-framework](https://github.com/jtrefry/rattle-framework/blob/main/docs/start.md) started, this is all:
+If you created your app with [rattle-framework](https://github.com/jtrefry/rattle-framework/blob/main/docs/start.md), run this in the app's folder:
 
 ```sh
 python3 libs/rattle-framework/scripts/app.py add rate-limit
 ```
 
-In any other, add this to `MODULE.bazel`, and `@rattle_rate_limit//:rate_limit` to the `deps` in `BUILD.bazel`:
+It also adds any other libraries that this one needs.
+
+If you set up your app by hand, add this to `MODULE.bazel`, and add `@rattle_rate_limit//:rate_limit` to the `deps` in `BUILD.bazel`:
 
 ```
 bazel_dep(name = "rattle_rate_limit")
@@ -98,26 +111,25 @@ local_path_override(
 )
 ```
 
-Rattle has no package registry, so an app names the folder of each library it uses. It needs `rattle-base`, `rattle-http`, `rattle-json` and `rattle-axum` the same way.
+Rattle does not have a package registry yet, so your app has to list the folder of every library it uses. Add entries for `rattle-base`, `rattle-http`, `rattle-json` and `rattle-axum` in the same way.
 
-## See the family in a live game
+## See it in a real game
 
 [![A hiker on a forest path at a coiled golden rattlesnake, with a red ring that shows how far it can bite.](https://raw.githubusercontent.com/jtrefry/rattle-trail/main/docs/images/trail.jpg)](https://rattletrail.com)
 
 **[Play Rattle Trail now](https://rattletrail.com)**, free in your browser. It is a multiplayer 3D game, and the showcase for the whole family. The game does not use this library. The [game's code](https://github.com/jtrefry/rattle-trail) is open too.
 
-## Read this before you ship
+## Before you use it in production
 
-- **Rattle is a research preview.** Anthropic says it is not security audited and should not be used in production. The same goes for this library.
-- **What is proved:** memory safety, and that no function here can panic, whatever it is given. The rest is tested, not proved. Rattle's [threat model](https://github.com/anthropics/rattle/blob/main/rattle/docs/THREAT_MODEL.md) says what its proofs rest on.
-- **Running out of memory** still ends the process.
-- **It does not stop a flood that fills your connection.** That takes a service such as Cloudflare, in front of your server.
+- **Rattle is a research preview.** Anthropic says that it has not been security audited and should not be used in production. The same is true of this library.
+- **Know what the proof covers.** The compiler proves that this library is memory safe and can never panic. It does not prove that the library does the right thing. We use tests for that. [Rattle's threat model](https://github.com/anthropics/rattle/blob/main/rattle/docs/THREAT_MODEL.md) explains what the proofs assume.
+- **Running out of memory** still stops the program.
 
-## The family
+## More
 
-This library is one of many small ones, each with one job, so that an app carries only what it uses. It is built on `axum-core`, which is in [rattle-axum](https://github.com/jtrefry/rattle-axum), and nothing else. [rattle-framework](https://github.com/jtrefry/rattle-framework) has [the goals](https://github.com/jtrefry/rattle-framework/blob/main/docs/goals.md), and [how the libraries fit together](https://github.com/jtrefry/rattle-framework/blob/main/docs/dependencies.md).
+This is one of the small libraries that make up [rattle-framework](https://github.com/jtrefry/rattle-framework). Its documentation explains [the goals](https://github.com/jtrefry/rattle-framework/blob/main/docs/goals.md), [how the libraries fit together](https://github.com/jtrefry/rattle-framework/blob/main/docs/dependencies.md), and [every feature you can use today](https://github.com/jtrefry/rattle-framework/blob/main/docs/features.md).
 
-To work on this library, start with [AGENTS.md](AGENTS.md), and test with `bazel test //...` on x86-64 Linux.
+To work on this library, start with [AGENTS.md](AGENTS.md). Run the tests with `bazel test //...` on x86-64 Linux.
 
 The snake at the top is Cinderfall. It was drawn with the tools of [Rattle Trail](https://github.com/jtrefry/rattle-trail), and is not in the game yet.
 
