@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/brand/banner.jpg" width="100%" alt="rattle-rate-limit: Too many calls get a no before your code runs. The picture is of Cinderfall, a red rattlesnake below a volcano.">
+</p>
+
 <h1 align="center">rattle-rate-limit</h1>
 
 <p align="center">
@@ -89,5 +93,7 @@ No library here does this yet. A proxy such as Caddy or Cloudflare can.
 This library is one of many small ones, each with one job, so that an app carries only what it uses. It will be built on `axum-core`. [rattle-framework](https://github.com/jtrefry/rattle-framework) has [the goals](https://github.com/jtrefry/rattle-framework/blob/main/docs/goals.md), and [how the libraries fit together](https://github.com/jtrefry/rattle-framework/blob/main/docs/dependencies.md).
 
 To work on this library, start with [AGENTS.md](AGENTS.md).
+
+The snake at the top is Cinderfall. It was drawn with the tools of [Rattle Trail](https://github.com/jtrefry/rattle-trail), and is not in the game yet.
 
 MIT License. See [LICENSE](LICENSE). An independent project, not affiliated with Anthropic.
