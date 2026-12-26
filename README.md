@@ -1,15 +1,15 @@
 <p align="center">
-  <img src="docs/brand/banner.jpg" width="100%" alt="rattle-rate-limit: Stop anyone from sending too many requests. The picture is of Cinderfall, a red rattlesnake below a volcano.">
+  <img src="docs/brand/banner.jpg" width="100%" alt="rattle-framework-rate-limit: Stop anyone from sending too many requests. The picture is of Cinderfall, a red rattlesnake below a volcano.">
 </p>
 
-<h1 align="center">rattle-rate-limit</h1>
+<h1 align="center">rattle-framework-rate-limit</h1>
 
 <p align="center">
   <b>Limits how many requests each visitor can send to your <a href="https://github.com/anthropics/rattle">Rattle</a> server.</b>
 </p>
 
 <p align="center">
-  <a href="https://github.com/jtrefry/rattle-rate-limit/actions/workflows/test.yml"><img src="https://github.com/jtrefry/rattle-rate-limit/actions/workflows/test.yml/badge.svg?branch=main" alt="Tests"></a>
+  <a href="https://github.com/jtrefry/rattle-framework-rate-limit/actions/workflows/test.yml"><img src="https://github.com/jtrefry/rattle-framework-rate-limit/actions/workflows/test.yml/badge.svg?branch=main" alt="Tests"></a>
   <img src="https://img.shields.io/badge/never_panics-proved-12a071" alt="Never panics: proved">
   <img src="https://img.shields.io/badge/status-research_preview-orange" alt="Status: research preview">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT"></a>
@@ -25,7 +25,7 @@ The limiter counts how many requests each address makes. When an address makes t
 
 You add the limiter once, in front of your routes, and it runs before any of your handlers.
 
-**Building an app?** Start with a framework: [rattle-web](https://github.com/jtrefry/rattle-web) for websites, or [rattle-tiny-api](https://github.com/jtrefry/rattle-tiny-api) for JSON APIs. You can add this library to either one.
+**Building an app?** Start with a framework: [rattle-framework-web](https://github.com/jtrefry/rattle-framework-web) for websites, or [rattle-framework-api](https://github.com/jtrefry/rattle-framework-api) for JSON APIs. You can add this library to either one.
 
 ## Why it is built this way
 
@@ -107,11 +107,11 @@ If you set up your app by hand, add this to `MODULE.bazel`, and add `@rattle_fra
 bazel_dep(name = "rattle_framework_rate_limit")
 local_path_override(
     module_name = "rattle_framework_rate_limit",
-    path = "../rattle-rate-limit",
+    path = "../rattle-framework-rate-limit",
 )
 ```
 
-Rattle does not have a package registry yet, so your app has to list the folder of every library it uses. Add entries for `rattle-base`, `rattle-http`, `rattle-json` and `rattle-axum` in the same way.
+Rattle does not have a package registry yet, so your app has to list the folder of every library it uses. Add entries for `rattle-framework-base`, `rattle-framework-http`, `rattle-framework-json` and `rattle-framework-axum` in the same way.
 
 ## See it in a real game
 
