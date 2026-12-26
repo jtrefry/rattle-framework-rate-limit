@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: MIT
+
+//! Refuses callers that ask too often.
+//!
+//! Put [`limit`] in the list in front of the routes, and a [`Limiter`] in the
+//! app's state:
+//!
+//! ```rust
+//! routes! { App, [axum::refuse_cross_site, rate_limit::limit] { ... } }
+//! ```
+//!
+//! For a stricter limit on some calls, such as sign-in, keep a second
+//! [`Limiter`] and ask [`Limiter::check`] in a check of your own.
+//!
+//! The whole library is proved not to panic.
+
+#![dialect(Rust)]
+#![never_panics]
+
+mod limiter;
+
+pub use limiter::{limit, HasLimiter, Limiter};

@@ -1,0 +1,292 @@
+// SPDX-License-Identifier: MIT
+
+//! Who asked, and how much more they may ask.
+
+use std::net::IpAddr;
+use std::time::Duration;
+
+use axum_core::http::Response;
+use axum_core::{Call, Dict, HttpError, IntoResponse, Moment, Mutex};
+
+const SECOND: u64 = 1_000_000_000;
+const MINUTE: u64 = 60 * SECOND;
+/// Callers remembered at once, in about 4 MB.
+const MOST_CALLERS: usize = 100_000;
+/// Everybody who does not fit in the table, or has no address. No address has
+/// this key.
+const CROWD: u128 = 1;
+
+/// Counts calls by the address they come from.
+///
+/// Each address may make so many calls a minute on average, and all of a
+/// minute's calls may come at once. One network of IPv6 (a `/64`) counts as one
+/// address, since a single home or server has all of it.
+pub struct Limiter {
+    /// How long one call takes to be paid off, in nanoseconds.
+    each: u64,
+    proxies: Vec<(IpAddr, String)>,
+    started: Moment,
+    most_callers: usize,
+    table: Mutex<Table>,
+}
+
+struct Table {
+    /// When the calls of each caller are paid off, in nanoseconds.
+    due: Dict<u128, u64>,
+    /// When callers that owe nothing were last forgotten.
+    swept: u64,
+}
+
+impl Limiter {
+    /// At most `most` calls a minute from each address, and never fewer than
+    /// one.
+    pub fn new(most: u32) -> Limiter {
+        Limiter {
+            each: MINUTE / u64::from(most.max(1)),
+            proxies: Vec::new(),
+            started: Moment::now(),
+            most_callers: MOST_CALLERS,
+            table: Mutex::new(Table { due: Dict::new(), swept: 0 }),
+        }
+    }
+
+    /// Believe `header`, such as `X-Real-IP` or `X-Forwarded-For`, when the call
+    /// comes from your own proxy at `address`. Without this, everybody behind
+    /// the proxy counts as one caller.
+    ///
+    /// The proxy must set the header itself. Of several addresses the last one
+    /// counts, since the ones before it are what the caller claims.
+    pub fn proxy(mut self, address: IpAddr, header: &str) -> Limiter {
+        self.proxies.push((address, header.to_string()));
+        self
+    }
+
+    /// Count this call. A caller that asks too often gets `429`, with the
+    /// seconds to wait in `Retry-After`.
+    pub fn check(&self, call: &Call) -> Option<Response> {
+        let wait = self.count(self.caller(call), nanoseconds(self.started.elapsed()))?;
+        let mut refusal = HttpError::too_many("too many requests").into_response();
+        refusal.set_header("Retry-After", &wait.to_string());
+        Some(refusal)
+    }
+
+    /// Count a call by `caller` at `now`, or say how many seconds to wait.
+    fn count(&self, caller: u128, now: u64) -> Option<u64> {
+        let mut table = self.table.lock();
+        let caller = if table.due.contains_key(&caller) || self.has_room(&mut table, now) { caller } else { CROWD };
+        let due = table.due.get(&caller).copied().unwrap_or(0).max(now).saturating_add(self.each);
+        let owed = due.saturating_sub(now);
+        if owed > MINUTE {
+            return Some((owed - MINUTE).div_ceil(SECOND));
+        }
+        table.due.insert(caller, due);
+        None
+    }
+
+    /// Whether one more caller fits. A full table first forgets everybody who
+    /// owes nothing, but not more than once a second, since that takes a while.
+    fn has_room(&self, table: &mut Table, now: u64) -> bool {
+        if table.due.len() < self.most_callers {
+            return true;
+        }
+        if now.saturating_sub(table.swept) >= SECOND {
+            let mut kept = Dict::new();
+            for (caller, due) in table.due.iter() {
+                if *due > now {
+                    kept.insert(*caller, *due);
+                }
+            }
+            table.due = kept;
+            table.swept = now;
+        }
+        table.due.len() < self.most_callers
+    }
+
+    fn caller(&self, call: &Call) -> u128 {
+        let Some(peer) = call.peer() else {
+            return CROWD;
+        };
+        let told = self
+            .proxies
+            .iter()
+            .find(|(proxy, _)| *proxy == peer)
+            .and_then(|(_, header)| last_address(call, header));
+        key(told.unwrap_or(peer))
+    }
+}
+
+/// The last address in the last `header`.
+fn last_address(call: &Call, header: &str) -> Option<IpAddr> {
+    let mut last = "";
+    for (name, value) in call.headers().iter() {
+        if name.eq_ignore_ascii_case(header) {
+            last = value;
+        }
+    }
+    let after = last.rsplit_once(',').map_or(last, |(_, after)| after);
+    after.trim().parse::<IpAddr>().ok()
+}
+
+/// One number for each caller: an IPv4 address, or the network of an IPv6 one.
+fn key(address: IpAddr) -> u128 {
+    let address = match address {
+        IpAddr::V6(inner) => inner.to_canonical(),
+        other => other,
+    };
+    match address {
+        IpAddr::V4(inner) => {
+            let low = inner.octets().iter().fold(0u128, |sum, part| (sum << 8) | u128::from(*part));
+            0xFFFF_0000_0000 | low
+        }
+        IpAddr::V6(inner) => {
+            let all = inner.segments().iter().fold(0u128, |sum, part| (sum << 16) | u128::from(*part));
+            all & !0xFFFF_FFFF_FFFF_FFFF
+        }
+    }
+}
+
+fn nanoseconds(time: Duration) -> u64 {
+    time.as_secs().saturating_mul(SECOND).saturating_add(u64::from(time.subsec_nanos()))
+}
+
+/// State that has a limiter.
+pub trait HasLimiter {
+    /// The limiter that [`limit`] asks.
+    fn limiter(&self) -> &Limiter;
+}
+
+/// The check, for the list in front of the routes. It counts every call, also
+/// one for a route that is not there.
+pub fn limit<A: HasLimiter>(app: &A, call: &mut Call) -> Option<Response> {
+    app.limiter().check(call)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::http::{HeaderMap, Method, Request, Uri, Version};
+    use axum::{routes, Service};
+
+    fn address(text: &str) -> IpAddr {
+        text.parse().unwrap()
+    }
+
+    fn call(peer: Option<&str>, headers: &[(&str, &str)]) -> Call {
+        let mut all = HeaderMap::new();
+        for (name, value) in headers {
+            all.append(*name, *value).unwrap();
+        }
+        let call = Call::new(Request::new(Method::Get, Uri::parse("/").unwrap(), Version::Http11, all, Vec::new()));
+        match peer {
+            Some(peer) => call.with_peer(address(peer)),
+            None => call,
+        }
+    }
+
+    #[test]
+    fn a_minutes_calls_may_come_at_once_and_then_one_at_a_time() {
+        let limiter = Limiter::new(60);
+        for _ in 0..60 {
+            assert_eq!(limiter.count(7, 0), None);
+        }
+        assert_eq!(limiter.count(7, 0), Some(1));
+        assert_eq!(limiter.count(8, 0), None, "another caller has a count of its own");
+        assert_eq!(limiter.count(7, SECOND - 1), Some(1), "a refused call must not add to the wait");
+        assert_eq!(limiter.count(7, SECOND), None);
+        assert_eq!(limiter.count(7, SECOND), Some(1));
+        for _ in 0..60 {
+            assert_eq!(limiter.count(7, 5 * MINUTE), None, "a quiet caller gets the whole minute back");
+        }
+        assert_eq!(limiter.count(7, 5 * MINUTE), Some(1));
+    }
+
+    #[test]
+    fn the_wait_is_as_long_as_it_must_be() {
+        let limiter = Limiter::new(2);
+        assert_eq!((limiter.count(7, 0), limiter.count(7, 0)), (None, None));
+        assert_eq!(limiter.count(7, 0), Some(30));
+        assert_eq!(limiter.count(7, 29 * SECOND), Some(1));
+        assert_eq!(limiter.count(7, 30 * SECOND), None);
+        let none = Limiter::new(0);
+        assert_eq!((none.count(7, 0), none.count(7, 0)), (None, Some(60)));
+        assert_eq!(Limiter::new(u32::MAX).count(7, u64::MAX), None);
+    }
+
+    #[test]
+    fn a_flood_of_addresses_does_not_fill_the_memory_or_shut_out_the_known() {
+        let mut limiter = Limiter::new(2);
+        limiter.most_callers = 100;
+        for caller in 1000..1100u128 {
+            assert_eq!(limiter.count(caller, 0), None);
+        }
+        // New callers now share one count, and those in the table keep theirs.
+        assert_eq!((limiter.count(5000, 0), limiter.count(5001, 0)), (None, None));
+        assert!(limiter.count(5002, 0).is_some());
+        assert_eq!(limiter.count(1000, 0), None);
+        assert!(limiter.table.lock().due.len() <= 101);
+        // Whoever owes nothing is forgotten, and there is room again.
+        assert_eq!(limiter.count(5002, 3 * MINUTE), None);
+        assert_eq!(limiter.count(5002, 3 * MINUTE), None);
+        assert_eq!(limiter.table.lock().due.len(), 1);
+    }
+
+    #[test]
+    fn an_address_is_one_caller_and_so_is_a_network_of_ipv6() {
+        let same = |a: &str, b: &str| key(address(a)) == key(address(b));
+        assert!(same("192.0.2.1", "::ffff:192.0.2.1"));
+        assert!(!same("192.0.2.1", "192.0.2.2"));
+        assert!(!same("1.0.0.0", "0.0.0.1"));
+        assert!(same("2001:db8:1:2::1", "2001:db8:1:2:ffff:ffff:ffff:ffff"));
+        assert!(!same("2001:db8:1:2::1", "2001:db8:1:3::1"));
+        for text in ["::1", "::", "0.0.0.0", "0.0.0.1", "ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff"] {
+            assert!(key(address(text)) != CROWD, "{text}");
+        }
+    }
+
+    #[test]
+    fn only_your_own_proxy_is_believed() {
+        let limiter = Limiter::new(60).proxy(address("127.0.0.1"), "x-forwarded-for");
+        let who = |peer, headers: &[(&str, &str)]| limiter.caller(&call(peer, headers));
+        let told = [("X-Forwarded-For", "192.0.2.7")];
+        assert_eq!(who(Some("127.0.0.1"), &told), key(address("192.0.2.7")));
+        assert_eq!(who(Some("198.51.100.1"), &told), key(address("198.51.100.1")));
+        // What the caller wrote comes first, and what the proxy wrote comes last.
+        for headers in [
+            &[("X-Forwarded-For", "10.0.0.1, 192.0.2.7")][..],
+            &[("X-Forwarded-For", "10.0.0.1"), ("X-Forwarded-For", "192.0.2.7")][..],
+        ] {
+            assert_eq!(who(Some("127.0.0.1"), headers), key(address("192.0.2.7")));
+        }
+        for bad in ["", "nonsense", "192.0.2.7, ", "192.0.2.7:80"] {
+            assert_eq!(who(Some("127.0.0.1"), &[("X-Forwarded-For", bad)]), key(address("127.0.0.1")), "{bad}");
+        }
+        assert_eq!(who(None, &told), CROWD);
+    }
+
+    struct App(Limiter);
+
+    impl HasLimiter for App {
+        fn limiter(&self) -> &Limiter {
+            &self.0
+        }
+    }
+
+    fn home() -> &'static str {
+        "hello"
+    }
+
+    routes! { App, [axum::refuse_cross_site, limit] { GET "/" public => home } }
+
+    #[test]
+    fn a_service_refuses_whoever_asks_too_often() {
+        let app = App(Limiter::new(2));
+        let ask = |peer| app.answer(&mut call(Some(peer), &[("X-Real-IP", "203.0.113.9")]));
+        assert_eq!(ask("192.0.2.1").body(), b"hello");
+        assert_eq!(ask("192.0.2.1").status().as_u16(), 200);
+        let refused = ask("192.0.2.1");
+        assert_eq!(refused.status().as_u16(), 429);
+        assert_eq!(refused.headers().get("retry-after"), Some("30"));
+        assert_eq!(refused.body(), br#"{"error":"too many requests"}"#);
+        assert_eq!(ask("192.0.2.2").status().as_u16(), 200);
+    }
+}
