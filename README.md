@@ -1,11 +1,11 @@
 <p align="center">
-  <img src="docs/brand/banner.jpg" width="100%" alt="rattle-rate-limit: Too many calls get a no before your code runs. The picture is of Cinderfall, a red rattlesnake below a volcano.">
+  <img src="docs/brand/banner.jpg" width="100%" alt="rattle-rate-limit: Stop anyone from sending too many requests. The picture is of Cinderfall, a red rattlesnake below a volcano.">
 </p>
 
 <h1 align="center">rattle-rate-limit</h1>
 
 <p align="center">
-  <b>A limit on how often somebody may call your <a href="https://github.com/anthropics/rattle">Rattle</a> server.</b>
+  <b>Limits how many requests each visitor can send to your <a href="https://github.com/anthropics/rattle">Rattle</a> server.</b>
 </p>
 
 <p align="center">
