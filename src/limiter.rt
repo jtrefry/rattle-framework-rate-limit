@@ -289,4 +289,33 @@ mod tests {
         assert_eq!(refused.body(), br#"{"error":"too many requests"}"#);
         assert_eq!(ask("192.0.2.2").status().as_u16(), 200);
     }
+
+    #[test]
+    fn making_room_does_not_let_anybody_off() {
+        let mut limiter = Limiter::new(2);
+        limiter.most_callers = 2;
+        // Caller 10 owes a whole minute, and caller 11 half of one.
+        assert_eq!((limiter.count(10, 0), limiter.count(10, 0), limiter.count(11, 0)), (None, None, None));
+        // After 45 seconds a third needs room. Only caller 11 is forgotten.
+        assert_eq!(limiter.count(12, 45 * SECOND), None);
+        let known: Vec<u128> = limiter.table.lock().due.keys().copied().collect();
+        assert_eq!(known, [10, 12]);
+        assert_eq!((limiter.count(10, 45 * SECOND), limiter.count(10, 45 * SECOND)), (None, Some(15)));
+    }
+
+    #[test]
+    fn a_full_table_is_searched_at_most_once_a_second() {
+        let mut limiter = Limiter::new(60);
+        limiter.most_callers = 1;
+        assert_eq!(limiter.count(10, 5 * SECOND), None);
+        // It looks now, and finds that caller 10 still owes.
+        assert_eq!(limiter.count(11, 5 * SECOND), None);
+        assert_eq!(limiter.table.lock().swept, 5 * SECOND);
+        // Caller 10 owes nothing by now, but nobody looks again so soon.
+        limiter.table.lock().due.insert(10, 0);
+        assert_eq!(limiter.count(12, 6 * SECOND - 1), None);
+        assert!(limiter.table.lock().due.contains_key(&10));
+        assert_eq!(limiter.count(12, 6 * SECOND), None);
+        assert!(!limiter.table.lock().due.contains_key(&10));
+    }
 }
