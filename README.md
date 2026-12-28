@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <a href="#the-design">The design</a> · <a href="#an-example">Example</a> · <a href="#what-is-included">What is included</a> · <a href="#add-it-to-your-app">Add it to your app</a> · <a href="https://github.com/jtrefry/rattle-framework">All libraries</a>
+  <a href="#the-design">The design</a> · <a href="#an-example">Example</a> · <a href="#what-is-included">What is included</a> · <a href="#how-do-i-add-this-library-to-my-app">How do I add this library to my app?</a> · <a href="https://github.com/jtrefry/rattle-framework">All libraries</a>
 </p>
 
 ## The design
@@ -91,17 +91,23 @@ The 61st request in a minute gets a `429` response. The `Retry-After` header say
 - **Memory use is limited.** It remembers up to 100,000 addresses, which takes about 4 MB. If there are more, the new ones share one limit, and the ones it already knows keep their own.
 - **Each server counts separately.** The counts are kept in memory, so they start again when the server restarts.
 
-## Add it to your app
+## How do I add this library to my app?
 
-If you created your app with [rattle-framework](https://github.com/jtrefry/rattle-framework/blob/main/docs/start.md), run this in the app's folder:
+You can add this library in two ways. If you created your app with [rattle-framework](https://github.com/jtrefry/rattle-framework/blob/main/docs/start.md), a script adds the library and any other libraries that it needs. If you set up the app by hand, you clone this library and point Bazel at that folder. The module name is `rattle_framework_rate_limit`. The shared clone and registry instructions are on [Start an app](https://github.com/jtrefry/rattle-framework/blob/main/docs/start.md).
+
+### How do I add it with the script?
+
+Run this command in the app's folder:
 
 ```sh
 python3 libs/rattle-framework/scripts/app.py add rate-limit
 ```
 
-It also adds any other libraries that this one needs.
+The script also adds any other libraries that this one needs.
 
-If you set up your app by hand, add this to `MODULE.bazel`, and add `@rattle_framework_rate_limit//:rate_limit` to the `deps` in `BUILD.bazel`:
+### How do I add it by hand?
+
+Clone `rattle-framework-rate-limit` next to your app. Then add this to `MODULE.bazel`, and add `@rattle_framework_rate_limit//:rate_limit` to the `deps` in `BUILD.bazel`:
 
 ```
 bazel_dep(name = "rattle_framework_rate_limit")
@@ -111,7 +117,7 @@ local_path_override(
 )
 ```
 
-Rattle does not have a package registry yet, so your app has to list the folder of every library it uses. Add entries for `rattle-framework-base`, `rattle-framework-http`, `rattle-framework-json` and `rattle-framework-axum` in the same way.
+This library also needs `rattle-framework-base`, `rattle-framework-http`, `rattle-framework-json`, and `rattle-framework-axum`. Add those entries in the same way, so the app can find `rattle_framework_rate_limit` and the libraries it needs. For the rest of the clone steps, and for the community registry, see [Start an app](https://github.com/jtrefry/rattle-framework/blob/main/docs/start.md).
 
 ## See it in a real game
 
