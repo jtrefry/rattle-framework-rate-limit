@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <a href="#the-design">The design</a> · <a href="#an-example">Example</a> · <a href="#what-is-included">What is included</a> · <a href="#add-it-to-your-app">Add it to your app</a> · <a href="https://github.com/jtrefry/rattle-framework">All libraries</a>
+  <a href="#the-design">The design</a> · <a href="#an-example">Example</a> · <a href="#what-is-included">What is included</a> · <a href="#how-do-i-add-this-library-to-my-app">How do I add this library to my app?</a> · <a href="https://github.com/jtrefry/rattle-framework">All libraries</a>
 </p>
 
 ## The design
@@ -91,7 +91,7 @@ The 61st request in a minute gets a `429` response. The `Retry-After` header say
 - **Memory use is limited.** It remembers up to 100,000 addresses, which takes about 4 MB. If there are more, the new ones share one limit, and the ones it already knows keep their own.
 - **Each server counts separately.** The counts are kept in memory, so they start again when the server restarts.
 
-## Add it to your app
+## How do I add this library to my app?
 
 You can add this library in two ways. If you created your app with [rattle-framework](https://github.com/jtrefry/rattle-framework/blob/main/docs/start.md), a script adds the library and any other libraries that it needs. If you set up the app by hand, you clone this library and point Bazel at that folder. The module name is `rattle_framework_rate_limit`. The shared clone and registry instructions are on [Start an app](https://github.com/jtrefry/rattle-framework/blob/main/docs/start.md).
 
