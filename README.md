@@ -111,7 +111,7 @@ local_path_override(
 )
 ```
 
-Rattle does not have a package registry yet, so your app has to list the folder of every library it uses. Add entries for `rattle-framework-base`, `rattle-framework-http`, `rattle-framework-json` and `rattle-framework-axum` in the same way.
+[Start an app](https://github.com/jtrefry/rattle-framework/blob/main/docs/start.md) has the shared instructions for cloning libraries and for the community registry. Add entries for `rattle-framework-base`, `rattle-framework-http`, `rattle-framework-json` and `rattle-framework-axum` in the same way, so the app can find `rattle_framework_rate_limit` and the libraries it needs.
 
 ## See it in a real game
 
