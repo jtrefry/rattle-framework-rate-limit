@@ -40,7 +40,9 @@ struct Table {
 impl Limiter {
     /// At most `most` calls a minute from each address, and never fewer than
     /// one.
-    pub fn new(most: u32) -> Limiter {
+    pub fn new(most: u32) -> Limiter
+        ensures { result.each ≡ 60000000000 / max most 1 }
+    {
         Limiter {
             each: MINUTE / u64::from(most.max(1)),
             proxies: Vec::new(),
