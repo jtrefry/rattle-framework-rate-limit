@@ -11,6 +11,7 @@ rattle_library(
     # A test that fails has to panic. The library itself may not.
     unproved_tests = [
         "limiter-tests",
+        "pace-tests",
     ],
     deps = [
         "@rattle//library/std",
@@ -37,5 +38,19 @@ rattle_binary(
         ":rate_limit",
         "@rattle//library/std",
         "@rattle_framework_axum//:axum",
+    ],
+)
+
+# How long the main functions take: bazel run -c opt //:bench
+# `maraca bench` cannot build it, since this repo has the core in `axum`.
+rattle_binary(
+    name = "bench",
+    const_eval = True,
+    root = "benches/bench.rt",
+    srcs = ["benches/bench.rt"],
+    deps = [
+        ":rate_limit",
+        "@rattle//library/std",
+        "@rattle_framework_axum//core:axum_core",
     ],
 )

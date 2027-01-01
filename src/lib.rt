@@ -18,5 +18,6 @@
 #![never_panics]
 
 mod limiter;
+mod pace;
 
 pub use limiter::{limit, HasLimiter, Limiter};

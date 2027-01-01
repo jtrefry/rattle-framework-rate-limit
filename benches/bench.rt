@@ -1,0 +1,56 @@
+// SPDX-License-Identifier: MIT
+
+//! How long the main functions take. `maraca bench` builds and runs this
+//! program, and reads the lines that it prints:
+//! `BENCH <function> <nanoseconds for one call> <MB per second>`.
+
+#![dialect(Rust)]
+
+use std::hint::black_box;
+use std::net::IpAddr;
+use std::time::Instant;
+
+use axum_core::http::{parse_request, Limits};
+use axum_core::Call;
+use rate_limit::Limiter;
+
+const ROUNDS: u32 = 7;
+
+/// The fastest of some rounds, since everything else on the computer can only
+/// make a round slower.
+fn measure(name: &str, calls: u32, bytes: usize, work: impl Fn()) {
+    let mut best = f64::MAX;
+    for _ in 0..ROUNDS {
+        let start = Instant::now();
+        for _ in 0..calls {
+            work();
+        }
+        let each = start.elapsed().as_nanos() as f64 / calls as f64;
+        if each < best {
+            best = each;
+        }
+    }
+    println!("BENCH {name} {best:.1} {:.1}", bytes as f64 * 1000.0 / best);
+}
+
+fn main() {
+    let head = b"GET /notes HTTP/1.1\r\nHost: example.com\r\nX-Forwarded-For: 198.51.100.7, 192.0.2.7\r\n\r\n";
+    let Ok(request) = parse_request(head, b"", &Limits::new()) else {
+        return;
+    };
+    let proxy = IpAddr::from([127, 0, 0, 1]);
+    let call = Call::new(request).with_peer(proxy);
+    let limiter = Limiter::new(u32::MAX);
+    measure("check", 10_000, head.len(), || {
+        black_box(limiter.check(black_box(&call)).is_none());
+    });
+    let limiter = Limiter::new(u32::MAX).proxy(proxy, "X-Forwarded-For");
+    measure("check_behind_a_proxy", 10_000, head.len(), || {
+        black_box(limiter.check(black_box(&call)).is_none());
+    });
+    let limiter = Limiter::new(1);
+    limiter.check(&call);
+    measure("check_refused", 10_000, head.len(), || {
+        black_box(limiter.check(black_box(&call)).is_some());
+    });
+}
