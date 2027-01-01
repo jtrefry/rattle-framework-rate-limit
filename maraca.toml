@@ -11,7 +11,7 @@ license = "MIT"
 repository = "https://github.com/jtrefry/rattle-framework-rate-limit"
 keywords = ["framework", "verified", "rate-limit", "axum"]
 const_eval = true
-unproved_tests = ["limiter-tests"]
+unproved_tests = ["limiter-tests", "pace-tests"]
 
 [toolchain]
 rattle = "0.1.0"

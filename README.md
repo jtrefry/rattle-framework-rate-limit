@@ -128,7 +128,7 @@ This library also needs `rattle-framework-base`, `rattle-framework-http`, `rattl
 ## Before you use it in production
 
 - **Rattle is a research preview.** Anthropic says that it has not been security audited and should not be used in production. The same is true of this library.
-- **Know what the proof covers.** The compiler proves that this library is memory safe and can never panic. It also proves that a new limiter spreads the calls evenly over a minute. For everything else, we use tests to check that the library does the right thing. [Rattle's threat model](https://github.com/anthropics/rattle/blob/main/rattle/docs/THREAT_MODEL.md) explains what the proofs assume.
+- **Know what the proof covers.** The compiler proves that this library is memory safe and can never panic. It also proves that a new limiter spreads the calls evenly over a minute, and how long a caller has to wait: not at all as long as its calls are paid off within a minute, and otherwise for the time that is missing, in whole seconds, rounded up. It does not prove which caller a call is counted for. For that, and for everything else, we use tests to check that the library does the right thing. [Rattle's threat model](https://github.com/anthropics/rattle/blob/main/rattle/docs/THREAT_MODEL.md) explains what the proofs assume.
 - **Running out of memory** still stops the program.
 
 ## More

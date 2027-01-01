@@ -8,8 +8,8 @@ use std::time::Duration;
 use axum_core::http::Response;
 use axum_core::{Call, Dict, HttpError, IntoResponse, Moment, Mutex};
 
-const SECOND: u64 = 1_000_000_000;
-const MINUTE: u64 = 60 * SECOND;
+use crate::pace::{after_one_more, seconds_to_wait, MINUTE, SECOND};
+
 /// Callers remembered at once, in about 4 MB.
 const MOST_CALLERS: usize = 100_000;
 /// Everybody who does not fit in the table, or has no address. No address has
@@ -58,7 +58,9 @@ impl Limiter {
     ///
     /// The proxy must set the header itself. Of several addresses the last one
     /// counts, since the ones before it are what the caller claims.
-    pub fn proxy(mut self, address: IpAddr, header: &str) -> Limiter {
+    pub fn proxy(mut self, address: IpAddr, header: &str) -> Limiter
+        ensures { (result.proxies ≡ self.proxies ++ [ (address, header.now) ]) × (result.each ≡ self.each) }
+    {
         self.proxies.push((address, header.to_string()));
         self
     }
@@ -76,10 +78,10 @@ impl Limiter {
     fn count(&self, caller: u128, now: u64) -> Option<u64> {
         let mut table = self.table.lock();
         let caller = if table.due.contains_key(&caller) || self.has_room(&mut table, now) { caller } else { CROWD };
-        let due = table.due.get(&caller).copied().unwrap_or(0).max(now).saturating_add(self.each);
-        let owed = due.saturating_sub(now);
-        if owed > MINUTE {
-            return Some((owed - MINUTE).div_ceil(SECOND));
+        let due = after_one_more(table.due.get(&caller).copied().unwrap_or(0), now, self.each);
+        let wait = seconds_to_wait(due, now);
+        if wait > 0 {
+            return Some(wait);
         }
         table.due.insert(caller, due);
         None
